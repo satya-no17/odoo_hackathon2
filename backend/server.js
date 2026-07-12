@@ -1,9 +1,9 @@
-import cors from "cors"
 import dotenv from "dotenv"
+dotenv.config()
+
+import cors from "cors"
 import app from "./src/app.js"
 import { pool, connectDB } from "./src/db/db.js"
-
-dotenv.config()
 
 connectDB()
 app.use(cors())
