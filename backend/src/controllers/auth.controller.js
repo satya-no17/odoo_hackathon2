@@ -26,6 +26,7 @@ export async function loginUser(req, res) {
         res.status(200).json({ message: 'login success', ...user })
 
     } catch (error) {
+        console.error(error)
         res.status(400).json({ message: error.message })
     }
 

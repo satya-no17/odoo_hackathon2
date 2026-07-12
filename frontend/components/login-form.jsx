@@ -1,33 +1,69 @@
-'use client'
+"use client"
 
+import { useState } from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card"
 import {
   Field,
-  FieldDescription,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { useState } from "react"
+import { useRouter } from "next/navigation"
 
 export function LoginForm({
   setLogin,
+  onLoginSuccess,
   className,
   ...props
 }) {
-
-  const [name, setName] = useState('')
-  const [password, setPassword] = useState('')
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
   const [loading, setLoading] = useState(false)
-  const handleLogin = ()=>{}
+  const [error, setError] = useState("")
+  const router = useRouter()
+
+  const handleLogin = async (e) => {
+    e.preventDefault() // form submit, not a page reload
+
+    if (!email || !password) {
+      setError("Please enter both email and password.")
+      return
+    }
+
+    setError("")
+    setLoading(true)
+
+    try {
+      const res = await fetch("http://localhost:5000/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(data?.error?.message || data?.message || "Invalid email or password")
+      }
+console.log("login response:", data)
+      localStorage.setItem("user", JSON.stringify(data))
+
+      // Only navigate away on a CONFIRMED successful login — this used to
+      // live in `finally`, which runs on failure too, so a wrong password
+      // was still redirecting to /dashboard with nothing in localStorage.
+      router.push('/dashboard')
+    } catch (err) {
+      setError(err.message || "Something went wrong. Please try again.")
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
     <div className={cn("flex min-h-screen items-center justify-center px-4 py-10", className)} {...props}>
       <div className="w-full max-w-md">
@@ -46,24 +82,50 @@ export function LoginForm({
           </div>
 
           <CardContent className="space-y-6 px-6 pb-6">
-            <form className="space-y-6">
+            <form className="space-y-6" onSubmit={handleLogin}>
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="email">Email</FieldLabel>
-                  <Input id="email" type="email" placeholder="name@company.com" required  value={name} onChange={(e)=>(setName(e.target.value))}/>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="name@company.com"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    disabled={loading}
+                  />
                 </Field>
                 <Field>
                   <div className="flex items-center gap-4">
                     <FieldLabel htmlFor="password">Password</FieldLabel>
-                    <a
-                      href="#"
-                      className="ml-auto text-sm text-slate-300 underline-offset-4 transition hover:text-white hover:underline">
+                    <button
+                      type="button"
+                      className="ml-auto text-sm text-slate-300 underline-offset-4 transition hover:text-white hover:underline"
+                    >
                       Forgot password
-                    </a>
+                    </button>
                   </div>
-                  <Input id="password" type="password" placeholder="**********" required value={password} onChange={(e)=>(setPassword(e.target.value))} />
+                  <Input
+                    id="password"
+                    type="password"
+                    placeholder="**********"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={loading}
+                  />
                 </Field>
-                <Button disabled={loading} onClick={handleLogin} className="mt-6 w-full">Login</Button>
+
+                {error && (
+                  <p className="text-sm text-red-400" role="alert">
+                    {error}
+                  </p>
+                )}
+
+                <Button type="submit" disabled={loading} className="mt-6 w-full">
+                  {loading ? "Logging in..." : "Login"}
+                </Button>
               </FieldGroup>
             </form>
 
@@ -74,11 +136,13 @@ export function LoginForm({
               <div className="mt-4 rounded-3xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-200">
                 Sign up creates an employee account admin roles assigned later
               </div>
-              <Button onClick={()=>setLogin(false)} className="mt-6 w-full">Create Account</Button>
+              <Button type="button" onClick={() => setLogin(false)} className="mt-6 w-full">
+                Create Account
+              </Button>
             </div>
           </CardContent>
         </Card>
       </div>
     </div>
-  );
+  )
 }

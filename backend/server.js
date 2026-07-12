@@ -6,9 +6,6 @@ import app from "./src/app.js"
 import { pool, connectDB } from "./src/db/db.js"
 
 connectDB()
-app.use(cors())
-
-
 
 const PORT = process.env.PORT||5000
 
