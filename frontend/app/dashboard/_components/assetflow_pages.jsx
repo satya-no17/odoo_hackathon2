@@ -19,7 +19,7 @@ const empty = {
 }
 
 export function OrgPage() {
-  const [data, setData] = useData(["departments", "categories", "employees"])
+  const [data, setData, loading] = useData(["departments", "categories", "employees"])
   const [message, setMessage] = useState("")
 
   const createDepartment = (event) => submit(event, "/org/departments", setMessage, () => reload(setData, ["departments", "categories", "employees"]))
@@ -30,7 +30,7 @@ export function OrgPage() {
   const updateEmployee = (event, id) => submit(event, `/org/employees/${id}`, setMessage, () => reload(setData, ["departments", "categories", "employees"]), (form) => form, "PUT")
 
   return (
-    <Shell title="Organization" message={message}>
+    <Shell title="Organization" message={message} loading={loading}>
       <Panel title="Departments">
         <form onSubmit={createDepartment} className="grid gap-3 md:grid-cols-4">
           <Input name="name" placeholder="Department name" required />
@@ -66,11 +66,11 @@ export function OrgPage() {
 }
 
 export function AssetsPage() {
-  const [data, setData] = useData(["assets", "categories"])
+  const [data, setData, loading] = useData(["assets", "categories"])
   const [message, setMessage] = useState("")
   const createAsset = (event) => submit(event, "/assets", setMessage, () => reload(setData, ["assets", "categories"]), (form) => ({ ...form, is_bookable: form.is_bookable === "on" }))
   return (
-    <Shell title="Assets" message={message}>
+    <Shell title="Assets" message={message} loading={loading}>
       <Panel title="Register Asset">
         <form onSubmit={createAsset} className="grid gap-3 md:grid-cols-4">
           <Input name="name" placeholder="Asset name" required />
@@ -91,11 +91,11 @@ export function AssetsPage() {
 }
 
 export function AllocationPage() {
-  const [data, setData] = useData(["assets", "employees", "departments", "allocations", "transfers"])
+  const [data, setData, loading] = useData(["assets", "employees", "departments", "allocations", "transfers"])
   const [message, setMessage] = useState("")
   const refresh = () => reload(setData, ["assets", "employees", "departments", "allocations", "transfers"])
   return (
-    <Shell title="Allocations & Transfers" message={message}>
+    <Shell title="Allocations & Transfers" message={message} loading={loading}>
       <Panel title="Allocate Asset">
         <form onSubmit={(event) => submit(event, "/allocations", setMessage, refresh)} className="grid gap-3 md:grid-cols-5">
           <Select name="asset_id" options={data.assets} placeholder="Asset" required />
@@ -116,12 +116,12 @@ export function AllocationPage() {
 }
 
 export function BookingPage() {
-  const [data, setData] = useData(["assets", "employees", "bookings"])
+  const [data, setData, loading] = useData(["assets", "employees", "bookings"])
   const [message, setMessage] = useState("")
   const bookable = data.assets.filter((asset) => asset.is_bookable)
   const refresh = () => reload(setData, ["assets", "employees", "bookings"])
   return (
-    <Shell title="Resource Booking" message={message}>
+    <Shell title="Resource Booking" message={message} loading={loading}>
       <Panel title="Book Shared Asset">
         <form onSubmit={(event) => submit(event, "/bookings", setMessage, refresh)} className="grid gap-3 md:grid-cols-5">
           <Select name="asset_id" options={bookable} placeholder="Bookable asset" required />
@@ -139,11 +139,11 @@ export function BookingPage() {
 }
 
 export function MaintenancePage() {
-  const [data, setData] = useData(["assets", "employees", "maintenance"])
+  const [data, setData, loading] = useData(["assets", "employees", "maintenance"])
   const [message, setMessage] = useState("")
   const refresh = () => reload(setData, ["assets", "employees", "maintenance"])
   return (
-    <Shell title="Maintenance" message={message}>
+    <Shell title="Maintenance" message={message} loading={loading}>
       <Panel title="Raise Request">
         <form onSubmit={(event) => submit(event, "/maintenance", setMessage, refresh)} className="grid gap-3 md:grid-cols-5">
           <Select name="asset_id" options={data.assets} placeholder="Asset" required />
@@ -161,12 +161,12 @@ export function MaintenancePage() {
 }
 
 export function AuditPage() {
-  const [data, setData] = useData(["audits", "employees"])
+  const [data, setData, loading] = useData(["audits", "employees"])
   const [items, setItems] = useState([])
   const [message, setMessage] = useState("")
   const refresh = () => reload(setData, ["audits", "employees"])
   return (
-    <Shell title="Audits" message={message}>
+    <Shell title="Audits" message={message} loading={loading}>
       <Panel title="Create Audit Cycle">
         <form onSubmit={(event) => submit(event, "/audits", setMessage, refresh, (form) => ({ ...form, auditor_ids: form.auditor_id ? [form.auditor_id] : [] }))} className="grid gap-3 md:grid-cols-5">
           <Input name="name" placeholder="Cycle name" required />
@@ -189,9 +189,16 @@ export function AuditPage() {
 
 export function ReportsPage() {
   const [report, setReport] = useState(null)
-  useEffect(() => { get("/reports/summary").then(setReport).catch(console.error) }, [])
+  const [loading, setLoading] = useState(true)
+  useEffect(() => {
+    setLoading(true)
+    get("/reports/summary")
+      .then(setReport)
+      .catch(console.error)
+      .finally(() => setLoading(false))
+  }, [])
   return (
-    <Shell title="Reports">
+    <Shell title="Reports" loading={loading}>
       <Panel title="Summary Metrics">
         {["assetStatus", "maintenance", "allocations", "bookings"].map((key) => (
           <div key={key} className="mb-6">
@@ -205,11 +212,11 @@ export function ReportsPage() {
 }
 
 export function NotificationsPage() {
-  const [data, setData] = useData(["notifications"])
+  const [data, setData, loading] = useData(["notifications"])
   const [message, setMessage] = useState("")
   const refresh = () => reload(setData, ["notifications"])
   return (
-    <Shell title="Notifications" message={message}>
+    <Shell title="Notifications" message={message} loading={loading}>
       <Panel title="Inbox">
         <ActionTable rows={data.notifications} columns={["title", "message", "type", "is_read", "created_at"]} action={(row) => !row.is_read && <Button onClick={() => post(`/notifications/${row.id}/read`, {}, setMessage, refresh, "PUT")}>Mark Read</Button>} />
       </Panel>
@@ -219,8 +226,30 @@ export function NotificationsPage() {
 
 function useData(keys) {
   const [data, setData] = useState(empty)
-  useEffect(() => { reload(setData, keys) }, [keys.join(",")])
-  return [data, setData]
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+
+    setLoading(true)
+    reload((updater) => {
+      if (active) {
+        setData(updater)
+      }
+    }, keys)
+      .catch(console.error)
+      .finally(() => {
+        if (active) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [keys.join(",")])
+
+  return [data, setData, loading]
 }
 
 async function reload(setData, keys) {
@@ -272,7 +301,7 @@ function safeJson(value, fallback) {
   }
 }
 
-function Shell({ title, message, children }) {
+function Shell({ title, message, loading, children }) {
   return (
     <main className="min-h-screen w-full bg-slate-950 p-6 text-white">
       <div className="mx-auto max-w-7xl space-y-6">
@@ -280,9 +309,20 @@ function Shell({ title, message, children }) {
           <h1 className="text-3xl font-bold">{title}</h1>
           {message && <p className="mt-2 text-sm text-emerald-300">{message}</p>}
         </div>
-        {children}
+        {loading ? <PageLoader title={title} /> : children}
       </div>
     </main>
+  )
+}
+
+function PageLoader({ title }) {
+  return (
+    <div className="flex min-h-[55vh] items-center justify-center">
+      <div className="flex flex-col items-center gap-4 text-slate-300">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-white/10 border-t-cyan-400" />
+        <p className="text-sm">Loading {title.toLowerCase()}...</p>
+      </div>
+    </div>
   )
 }
 
